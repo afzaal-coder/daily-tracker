@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Daily Tracker</title>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-2: #1b2742;
+      --border: rgba(148, 163, 184, 0.14);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius: 16px;
+      --nav-h: 66px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 560px;
+      min-height: 100dvh;
+      padding: calc(env(safe-area-inset-top, 12px) + 12px) 14px calc(var(--nav-h) + env(safe-area-inset-bottom, 12px) + 84px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand { display: flex; flex-direction: column; }
+    .brand h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #f8fafc, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand span { font-size: 0.72rem; color: var(--muted); }
+
+    .date-pill {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px 8px;
+      border-radius: 999px;
+    }
+
+    .date-pill button {
+      background: none;
+      border: none;
+      color: var(--text);
+      font-size: 1.05rem;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .date-pill .date-text {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--accent);
+      min-width: 78px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+    }
+
+    .card-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .value { font-size: 1.45rem; font-weight: 800; }
+    .kpi .sub { font-size: 0.72rem; color: var(--muted); }
+
+    .progress-bg {
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-2), var(--accent), var(--success));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .week-chart {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      align-items: end;
+      height: 110px;
+      padding-top: 8px;
+    }
+
+    .bar-col { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+    .bar-track {
+      width: 100%;
+      max-width: 28px;
+      height: 72px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    .bar-fill { width: 100%; background: linear-gradient(180deg, var(--accent), var(--accent-2)); border-radius: 8px; transition: height 0.3s ease; }
+    .bar-col.today .bar-fill { background: linear-gradient(180deg, var(--success), var(--accent)); }
+    .bar-label { font-size: 0.68rem; color: var(--muted); }
+    .bar-col.today .bar-label { color: var(--accent); font-weight: 700; }
+
+    .cat-list { display: flex; flex-direction: column; gap: 10px; }
+    .cat-row { display: flex; flex-direction: column; gap: 4px; }
+    .cat-row-top { display: flex; justify-content: space-between; font-size: 0.8rem; }
+    .cat-row-bar { height: 6px; background: rgba(255, 255, 255, 0.07); border-radius: 999px; overflow: hidden; }
+    .cat-row-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      outline: none;
+      font-family: inherit;
+    }
+    .textarea { min-height: 64px; resize: vertical; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .btn-sm { padding: 6px 10px; font-size: 0.76rem; border-radius: 9px; }
+
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      white-space: nowrap;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .chip.active { background: rgba(56, 189, 248, 0.18); color: var(--accent); border-color: rgba(56, 189, 248, 0.45); }
+
+    .task-list { display: flex; flex-direction: column; gap: 10px; }
+    .task-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 14px;
+      padding: 13px;
+      display: flex;
+      gap: 11px;
+      align-items: flex-start;
+    }
+    .task-card.prio-High { border-left-color: var(--danger); }
+    .task-card.prio-Medium { border-left-color: var(--warning); }
+    .task-card.prio-Low { border-left-color: var(--success); }
+    .task-card.done { opacity: 0.58; }
+
+    .check {
+      width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--muted);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      cursor: pointer; color: transparent; font-size: 13px; font-weight: 900;
+    }
+    .task-card.done .check { background: var(--success); border-color: var(--success); color: #fff; }
+
+    .task-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+    .task-title { font-size: 0.94rem; font-weight: 600; line-height: 1.3; word-break: break-word; }
+    .task-card.done .task-title { text-decoration: line-through; color: var(--muted); }
+    .task-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .badge { font-size: 0.68rem; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+    .badge.site { color: #93c5fd; }
+    .badge.cat { color: #c4b5fd; }
+    .badge.High { color: #fca5a5; background: rgba(239, 68, 68, 0.14); }
+    .badge.Medium { color: #fcd34d; background: rgba(245, 158, 11, 0.14); }
+    .badge.Low { color: #86efac; background: rgba(34, 197, 94, 0.14); }
+    .task-note { font-size: 0.78rem; color: var(--muted); background: rgba(255, 255, 255, 0.03); padding: 6px 8px; border-radius: 8px; }
+    .task-actions { display: flex; gap: 6px; margin-top: 2px; }
+    .icon-btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); font-size: 0.72rem; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+
+    .history-item {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 13px; display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    }
+
+    .empty {
+      text-align: center; color: var(--muted); padding: 32px 16px; font-size: 0.88rem;
+      background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius);
+    }
+
+    .view { display: none; flex-direction: column; gap: 14px; }
+    .view.active { display: flex; }
+
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      margin: 0 auto;
+      width: 100%;
+      max-width: 560px;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: rgba(11, 17, 32, 0.98);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 90;
+      pointer-events: auto;
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+    }
+    .nav-btn .ico { font-size: 1.2rem; line-height: 1; }
+    .nav-btn.active { color: var(--accent); }
+
+    .fab {
+      position: fixed;
+      right: max(16px, calc(50% - 264px));
+      bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 14px);
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      border: none;
+      font-size: 1.6rem;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(56, 189, 248, 0.32);
+      cursor: pointer;
+      z-index: 80;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 200;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 22px 22px 0 0;
+      padding: 18px 16px calc(env(safe-area-inset-bottom, 16px) + 18px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; }
+    .modal-header h2 { font-size: 1.05rem; font-weight: 700; }
+    .hidden-input { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <h1>Daily Tracker</h1>
+        <span id="streakLabel">0 day streak</span>
+      </div>
+      <div class="date-pill">
+        <button type="button" id="prevDayBtn" title="Previous day">‹</button>
+        <div class="date-text" id="dateLabel" title="Tap to jump to Today">Today</div>
+        <button type="button" id="nextDayBtn" title="Next day">›</button>
+      </div>
+    </div>
+
+    <section class="view active" id="view-dashboard">
+      <div class="card">
+        <div class="card-title">
+          <span>Today's Progress</span>
+          <span id="dashPercent" style="color: var(--accent); font-size: 1.1rem;">0%</span>
+        </div>
+        <div class="progress-bg"><div class="progress-fill" id="dashProgressFill"></div></div>
+        <div class="row" style="justify-content: space-between; margin-top: 10px; font-size: 0.78rem; color: var(--muted);">
+          <span id="dashSummary">0 of 0 tasks completed</span>
+          <span id="dashTime">0m / 0m done</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><span class="label">Total Tasks</span><span class="value" id="kpiTotal">0</span><span class="sub" id="kpiSites">0 active projects</span></div>
+        <div class="kpi"><span class="label">Completed</span><span class="value" id="kpiDone" style="color: var(--success);">0</span><span class="sub" id="kpiDonePct">0% rate</span></div>
+        <div class="kpi"><span class="label">Pending</span><span class="value" id="kpiPending" style="color: var(--warning);">0</span><span class="sub">Left for today</span></div>
+        <div class="kpi"><span class="label">High Priority</span><span class="value" id="kpiHigh" style="color: var(--danger);">0</span><span class="sub">Still pending</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Last 7 Days Completion</span><span style="font-size: 0.72rem; color: var(--muted);">% done</span></div>
+        <div class="week-chart" id="weekChart"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Category Breakdown</span><span style="font-size: 0.72rem; color: var(--muted);">Selected day</span></div>
+        <div class="cat-list" id="catBreakdown"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Quick Actions</div>
+        <div class="row">
+          <button type="button" class="btn btn-primary btn-sm" id="dashAddBtn">+ New Task</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dashCopyPrevBtn">Copy Yesterday</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dashRolloverBtn">Move Pending → Tomorrow</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-tasks">
+      <div class="row"><input class="input" id="searchInput" placeholder="Search task, project, note..." /></div>
+      <div class="chips" id="statusChips">
+        <div class="chip active" data-status="all">All</div>
+        <div class="chip" data-status="pending">Pending</div>
+        <div class="chip" data-status="done">Completed</div>
+        <div class="chip" data-status="High">High Priority</div>
+      </div>
+      <div class="chips" id="catChips"></div>
+      <div class="task-list" id="taskList"></div>
+    </section>
+
+    <section class="view" id="view-history">
+      <div class="card">
+        <div class="card-title">Daily Archive</div>
+        <p style="font-size:0.78rem; color:var(--muted);">Tap any date to view or update that day's tasks.</p>
+      </div>
+      <div id="historyList" style="display:flex; flex-direction:column; gap:10px;"></div>
+    </section>
+
+    <section class="view" id="view-settings">
+      <div class="card">
+        <div class="card-title">Backup & Restore</div>
+        <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
+          Stored locally in this browser (offline ready). Export JSON to transfer between devices.
+        </p>
+        <div class="row">
+          <button type="button" class="btn btn-primary btn-sm" id="exportBtn">Export JSON Backup</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="importBtn">Import JSON Backup</button>
+          <input type="file" accept="application/json" id="importFile" class="hidden-input" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Data Summary</div>
+        <div style="font-size:0.84rem; color:var(--muted); display:flex; flex-direction:column; gap:6px;" id="settingsStats"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="color:#fca5a5;">Danger Zone</div>
+        <div class="row">
+          <button type="button" class="btn btn-ghost btn-sm" id="clearDoneTodayBtn">Clear Completed (Day)</button>
+          <button type="button" class="btn btn-danger btn-sm" id="wipeAllBtn">Wipe All Data</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <button type="button" class="fab" id="fabAdd" title="Add Task">+</button>
+
+  <nav class="bottom-nav" id="bottomNav">
+    <button type="button" class="nav-btn active" data-view="dashboard"><span class="ico">📊</span><span>Dashboard</span></button>
+    <button type="button" class="nav-btn" data-view="tasks"><span class="ico">✅</span><span>Tasks</span></button>
+    <button type="button" class="nav-btn" data-view="history"><span class="ico">📅</span><span>History</span></button>
+    <button type="button" class="nav-btn" data-view="settings"><span class="ico">⚙️</span><span>Backup</span></button>
+  </nav>
+
+  <div class="modal-backdrop" id="taskModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">New Task</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="closeModalBtn">Close</button>
+      </div>
+      <form id="taskForm" style="display:flex; flex-direction:column; gap:10px;">
+        <input type="hidden" id="editTaskId" />
+        <input class="input" id="fTitle" placeholder="Task title (e.g. Finish client report)" required />
+        <div class="form-grid">
+          <input class="input" id="fSite" placeholder="Project / Tag (optional)" />
+          <input class="input" id="fTime" type="number" min="5" step="5" placeholder="Est. mins (e.g. 30)" />
+        </div>
+        <div class="form-grid">
+          <select class="select" id="fCategory"></select>
+          <select class="select" id="fPriority">
+            <option value="High">High Priority</option>
+            <option value="Medium" selected>Medium Priority</option>
+            <option value="Low">Low Priority</option>
+          </select>
+        </div>
+        <textarea class="textarea" id="fNotes" placeholder="Notes, links, details..."></textarea>
+        <div class="row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-ghost" id="cancelModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "daily_tracker_v2";
+    const CATEGORIES = [
+      "Work", "Outreach", "Content",
+      "Research", "Planning", "Reporting", "Personal"
+    ];
+
+    let currentDate = startOfDay(new Date());
+    let currentView = "dashboard";
+    let statusFilter = "all";
+    let catFilter = "all";
+    let searchQuery = "";
+
+    function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+    function dateKey(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function parseKey(key) { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d); }
+    function formatDateLabel(d) {
+      const diff = Math.round((startOfDay(d) - startOfDay(new Date())) / 86400000);
+      if (diff === 0) return "Today";
+      if (diff === -1) return "Yesterday";
+      if (diff === 1) return "Tomorrow";
+      return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    }
+    function loadDB() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { return {}; } }
+    function saveDB(db) { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); }
+    function getTasks(key = dateKey(currentDate)) { return loadDB()[key] || []; }
+    function setTasks(tasks, key = dateKey(currentDate)) {
+      const db = loadDB();
+      if (!tasks.length) delete db[key]; else db[key] = tasks;
+      saveDB(db);
+    }
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function calcStreak() {
+      const db = loadDB();
+      let streak = 0;
+      const d = startOfDay(new Date());
+      for (let i = 0; i < 365; i++) {
+        const list = db[dateKey(d)] || [];
+        if (list.length && list.some(t => t.done)) { streak++; d.setDate(d.getDate() - 1); }
+        else if (i === 0) d.setDate(d.getDate() - 1);
+        else break;
+      }
+      return streak;
+    }
+
+    function initSelects() {
+      document.getElementById("fCategory").innerHTML = CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join("");
+      const catChips = document.getElementById("catChips");
+      catChips.innerHTML = `<div class="chip active" data-cat="all">All Categories</div>` +
+        CATEGORIES.map(c => `<div class="chip" data-cat="${c}">${c}</div>`).join("");
+      catChips.querySelectorAll(".chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          catChips.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+          chip.classList.add("active");
+          catFilter = chip.dataset.cat;
+          renderTasks();
+        });
+      });
+    }
+
+    function switchView(view) {
+      const sec = document.getElementById(`view-${view}`);
+      if (!sec) return;
+      currentView = view;
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      sec.classList.add("active");
+      document.querySelectorAll("#bottomNav .nav-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.view === view);
+      });
+      render();
+    }
+
+    document.getElementById("bottomNav").addEventListener("click", e => {
+      const btn = e.target.closest(".nav-btn");
+      if (btn && btn.dataset.view) switchView(btn.dataset.view);
+    });
+
+    function render() {
+      document.getElementById("dateLabel").textContent = formatDateLabel(currentDate);
+      const streak = calcStreak();
+      document.getElementById("streakLabel").textContent = `${streak} day${streak === 1 ? "" : "s"} streak`;
+      if (currentView === "dashboard") renderDashboard();
+      if (currentView === "tasks") renderTasks();
+      if (currentView === "history") renderHistory();
+      if (currentView === "settings") renderSettings();
+    }
+
+    function renderDashboard() {
+      const tasks = getTasks();
+      const total = tasks.length;
+      const done = tasks.filter(t => t.done).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      const totalMins = tasks.reduce((s, t) => s + (Number(t.mins) || 0), 0);
+      const doneMins = tasks.filter(t => t.done).reduce((s, t) => s + (Number(t.mins) || 0), 0);
+      const sites = new Set(tasks.map(t => (t.site || "").trim().toLowerCase()).filter(Boolean));
+
+      document.getElementById("dashPercent").textContent = `${pct}%`;
+      document.getElementById("dashProgressFill").style.width = `${pct}%`;
+      document.getElementById("dashSummary").textContent = `${done} of ${total} tasks completed`;
+      document.getElementById("dashTime").textContent = `${doneMins}m / ${totalMins}m done`;
+
+      document.getElementById("kpiTotal").textContent = total;
+      document.getElementById("kpiSites").textContent = `${sites.size} active project${sites.size === 1 ? "" : "s"}`;
+      document.getElementById("kpiDone").textContent = done;
+      document.getElementById("kpiDonePct").textContent = `${pct}% rate`;
+      document.getElementById("kpiPending").textContent = total - done;
+      document.getElementById("kpiHigh").textContent = tasks.filter(t => !t.done && t.priority === "High").length;
+
+      const db = loadDB();
+      const todayKey = dateKey(new Date());
+      let chartHtml = "";
+      for (let i = 6; i >= 0; i--) {
+        const d = startOfDay(new Date());
+        d.setDate(d.getDate() - i);
+        const k = dateKey(d);
+        const list = db[k] || [];
+        const p = list.length ? Math.round((list.filter(t => t.done).length / list.length) * 100) : 0;
+        chartHtml += `
+          <div class="bar-col ${k === todayKey ? "today" : ""}">
+            <div class="bar-track"><div class="bar-fill" style="height:${p}%;"></div></div>
+            <span class="bar-label">${d.toLocaleDateString(undefined, { weekday: "narrow" })}</span>
+          </div>`;
+      }
+      document.getElementById("weekChart").innerHTML = chartHtml;
+
+      const catEl = document.getElementById("catBreakdown");
+      if (!total) {
+        catEl.innerHTML = `<div style="font-size:0.8rem; color:var(--muted);">No tasks for ${formatDateLabel(currentDate)} yet.</div>`;
+        return;
+      }
+      const counts = {};
+      tasks.forEach(t => {
+        counts[t.category] = counts[t.category] || { done: 0, total: 0 };
+        counts[t.category].total++;
+        if (t.done) counts[t.category].done++;
+      });
+      catEl.innerHTML = Object.entries(counts)
+        .sort((a, b) => b[1].total - a[1].total)
+        .map(([cat, c]) => {
+          const cp = Math.round((c.done / c.total) * 100);
+          return `<div class="cat-row"><div class="cat-row-top"><span>${escapeHtml(cat)}</span><span style="color:var(--muted);">${c.done}/${c.total} (${cp}%)</span></div><div class="cat-row-bar"><div class="cat-row-fill" style="width:${cp}%;"></div></div></div>`;
+        }).join("");
+    }
+
+    function renderTasks() {
+      const list = document.getElementById("taskList");
+      let tasks = getTasks();
+      if (statusFilter === "pending") tasks = tasks.filter(t => !t.done);
+      if (statusFilter === "done") tasks = tasks.filter(t => t.done);
+      if (statusFilter === "High") tasks = tasks.filter(t => t.priority === "High");
+      if (catFilter !== "all") tasks = tasks.filter(t => t.category === catFilter);
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        tasks = tasks.filter(t => `${t.title} ${t.site} ${t.category} ${t.notes}`.toLowerCase().includes(q));
+      }
+      const pOrder = { High: 0, Medium: 1, Low: 2 };
+      tasks.sort((a, b) => (a.done !== b.done ? (a.done ? 1 : -1) : (pOrder[a.priority] ?? 1) - (pOrder[b.priority] ?? 1)));
+
+      if (!tasks.length) {
+        list.innerHTML = `<div class="empty">No matching tasks for ${formatDateLabel(currentDate)}. Tap <b>+</b> to add one.</div>`;
+        return;
+      }
+      list.innerHTML = "";
+      tasks.forEach(t => {
+        const card = document.createElement("div");
+        card.className = `task-card prio-${t.priority}${t.done ? " done" : ""}`;
+        card.innerHTML = `
+          <div class="check">${t.done ? "✓" : ""}</div>
+          <div class="task-body">
+            <div class="task-title">${escapeHtml(t.title)}</div>
+            <div class="task-meta">
+              ${t.site ? `<span class="badge site">${escapeHtml(t.site)}</span>` : ""}
+              <span class="badge cat">${escapeHtml(t.category)}</span>
+              <span class="badge ${t.priority}">${t.priority}</span>
+              ${t.mins ? `<span class="badge">${t.mins}m</span>` : ""}
+            </div>
+            ${t.notes ? `<div class="task-note">${escapeHtml(t.notes)}</div>` : ""}
+            <div class="task-actions">
+              <button type="button" class="icon-btn edit">Edit</button>
+              <button type="button" class="icon-btn move">→ Tomorrow</button>
+              <button type="button" class="icon-btn del">Delete</button>
+            </div>
+          </div>`;
+        card.querySelector(".check").addEventListener("click", () => { setTasks(getTasks().map(x => x.id === t.id ? { ...x, done: !x.done } : x)); render(); });
+        card.querySelector(".edit").addEventListener("click", () => openModal(t));
+        card.querySelector(".move").addEventListener("click", () => {
+          const next = startOfDay(currentDate); next.setDate(next.getDate() + 1);
+          const nk = dateKey(next);
+          setTasks([...getTasks(nk), { ...t, done: false }], nk);
+          setTasks(getTasks().filter(x => x.id !== t.id));
+          render();
+        });
+        card.querySelector(".del").addEventListener("click", () => { setTasks(getTasks().filter(x => x.id !== t.id)); render(); });
+        list.appendChild(card);
+      });
+    }
+
+    function renderHistory() {
+      const db = loadDB();
+      const keys = Object.keys(db).sort((a, b) => b.localeCompare(a));
+      const el = document.getElementById("historyList");
+      if (!keys.length) { el.innerHTML = `<div class="empty">No history saved yet.</div>`; return; }
+      el.innerHTML = keys.map(k => {
+        const list = db[k] || [];
+        const done = list.filter(t => t.done).length;
+        const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+        const pretty = parseKey(k).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+        return `<div class="history-item" data-key="${k}"><div><div style="font-weight:700;">${pretty}</div><div style="font-size:0.76rem; color:var(--muted);">${done}/${list.length} completed</div></div><div style="font-weight:800; color:${pct === 100 ? "var(--success)" : "var(--accent)"};">${pct}%</div></div>`;
+      }).join("");
+      el.querySelectorAll(".history-item").forEach(item => {
+        item.addEventListener("click", () => { currentDate = parseKey(item.dataset.key); switchView("tasks"); });
+      });
+    }
+
+    function renderSettings() {
+      const db = loadDB();
+      const allTasks = Object.values(db).flat();
+      document.getElementById("settingsStats").innerHTML = `
+        <div>Tracked days: <b style="color:var(--text);">${Object.keys(db).length}</b></div>
+        <div>Total tasks logged: <b style="color:var(--text);">${allTasks.length}</b></div>
+        <div>Total completed: <b style="color:var(--success);">${allTasks.filter(t => t.done).length}</b></div>`;
+    }
+
+    const modal = document.getElementById("taskModal");
+    function openModal(task = null) {
+      document.getElementById("modalTitle").textContent = task ? "Edit Task" : "New Task";
+      document.getElementById("editTaskId").value = task ? task.id : "";
+      document.getElementById("fTitle").value = task ? task.title : "";
+      document.getElementById("fSite").value = task ? (task.site || "") : "";
+      document.getElementById("fTime").value = task ? (task.mins || "") : "";
+      document.getElementById("fCategory").value = task ? task.category : CATEGORIES[0];
+      document.getElementById("fPriority").value = task ? task.priority : "Medium";
+      document.getElementById("fNotes").value = task ? (task.notes || "") : "";
+      modal.classList.add("open");
+    }
+    function closeModal() { modal.classList.remove("open"); }
+
+    document.getElementById("taskForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const id = document.getElementById("editTaskId").value;
+      const payload = {
+        id: id ? Number(id) : Date.now() + Math.random(),
+        title: document.getElementById("fTitle").value.trim(),
+        site: document.getElementById("fSite").value.trim(),
+        mins: document.getElementById("fTime").value ? Number(document.getElementById("fTime").value) : 0,
+        category: document.getElementById("fCategory").value,
+        priority: document.getElementById("fPriority").value,
+        notes: document.getElementById("fNotes").value.trim(),
+        done: false
+      };
+      const tasks = getTasks();
+      if (id) {
+        const idx = tasks.findIndex(t => t.id === Number(id));
+        if (idx > -1) { payload.done = tasks[idx].done; tasks[idx] = payload; }
+      } else tasks.push(payload);
+      setTasks(tasks);
+      closeModal();
+      render();
+    });
+
+    document.getElementById("fabAdd").addEventListener("click", () => openModal());
+    document.getElementById("dashAddBtn").addEventListener("click", () => openModal());
+    document.getElementById("dashCopyPrevBtn").addEventListener("click", () => {
+      const prev = startOfDay(currentDate); prev.setDate(prev.getDate() - 1);
+      const prevTasks = getTasks(dateKey(prev));
+      if (!prevTasks.length) return alert("No tasks for yesterday.");
+      setTasks([...getTasks(), ...prevTasks.map(t => ({ ...t, id: Date.now() + Math.random(), done: false }))]);
+      render();
+    });
+    document.getElementById("dashRolloverBtn").addEventListener("click", () => {
+      const cur = getTasks(), pending = cur.filter(t => !t.done);
+      if (!pending.length) return alert("No pending tasks.");
+      const next = startOfDay(currentDate); next.setDate(next.getDate() + 1);
+      const nk = dateKey(next);
+      setTasks([...getTasks(nk), ...pending], nk);
+      setTasks(cur.filter(t => t.done));
+      render();
+    });
+    document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+    document.getElementById("cancelModalBtn").addEventListener("click", closeModal);
+    modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
+
+    document.getElementById("prevDayBtn").addEventListener("click", () => { currentDate.setDate(currentDate.getDate() - 1); render(); });
+    document.getElementById("nextDayBtn").addEventListener("click", () => { currentDate.setDate(currentDate.getDate() + 1); render(); });
+    document.getElementById("dateLabel").addEventListener("click", () => { currentDate = startOfDay(new Date()); render(); });
+
+    document.getElementById("searchInput").addEventListener("input", e => { searchQuery = e.target.value.trim(); renderTasks(); });
+    document.getElementById("statusChips").querySelectorAll(".chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.getElementById("statusChips").querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        statusFilter = chip.dataset.status;
+        renderTasks();
+      });
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(loadDB(), null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `daily-tracker-backup-${dateKey(new Date())}.json`;
+      a.click();
+    });
+    document.getElementById("importBtn").addEventListener("click", () => document.getElementById("importFile").click());
+    document.getElementById("importFile").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (typeof parsed !== "object" || parsed === null) throw new Error();
+          saveDB(parsed);
+          alert("Backup restored!");
+          render();
+        } catch { alert("Invalid JSON file."); }
+      };
+      reader.readAsText(file);
+    });
+    document.getElementById("clearDoneTodayBtn").addEventListener("click", () => { setTasks(getTasks().filter(t => !t.done)); render(); });
+    document.getElementById("wipeAllBtn").addEventListener("click", () => {
+      if (confirm("Delete ALL tracked data permanently?")) { localStorage.removeItem(STORAGE_KEY); render(); }
+    });
+
+    initSelects();
+    render();
+  </script>
+</body>
+</html>
